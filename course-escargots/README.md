@@ -24,19 +24,23 @@ Le dossier s'appelle encore `course-escargots`, le nom de la première version.
 
 - Les attaques rapportent des pièces et de l'expérience, même sans gagner.
 - 7 personnages à débloquer, 5 chapeaux à acheter, 7 trophées.
-- La progression est enregistrée par prénom dans le navigateur, pour l'adresse utilisée.
+- La progression est enregistrée par prénom sur l'ordinateur qui fait tourner le jeu, et
+  se retrouve sur tous les appareils. Il n'y a pas de mot de passe : le jeu est prévu
+  pour la maison, pas pour être ouvert sur Internet.
 
 ## Lancer le jeu
 
-Il faut [Node.js](https://nodejs.org) 20 ou plus.
+Il faut [Rust](https://rustup.rs) 1.93 ou plus.
 
 ```sh
-npm install
-npm start
+cargo run --release
 ```
 
 Ouvre l'adresse affichée. Les téléphones et tablettes du même Wi-Fi utilisent
 l'adresse « Sur le même Wi-Fi ». Un joueur crée la partie, les autres entrent son code.
+
+La progression est dans `joueurs.json`, à garder pour ne rien perdre. Deux réglages
+sont possibles : `PORT` (3000 par défaut) et `JOUEURS`, le chemin de ce fichier.
 
 ## Niveaux
 
@@ -48,11 +52,15 @@ l'adresse « Sur le même Wi-Fi ». Un joueur crée la partie, les autres entren
 
 ## Code
 
-- `src/game.js` : règles des batailles
-- `src/server.js` : serveur Express et Socket.IO
-- `public/village.js` : bâtiments, prix, mine et forts
-- `public/questions.js` : calculs et astuces
-- `public/progress.js` : niveaux, récompenses et carnet
-- `public/world.js` et `public/art.js` : dessins
-- `public/client.js` : page du jeu
-- `npm test` : tests des règles, de la progression et d'une partie complète par WebSocket
+Les règles sont en Rust. Le JavaScript ne fait qu'afficher ce que le serveur envoie.
+
+- `src/questions.rs` : calculs, astuces et retour des erreurs
+- `src/village.rs` : bâtiments, prix, mine et forts
+- `src/battle.rs` : règles des batailles
+- `src/progress.rs` : niveaux, récompenses et carnet
+- `src/world.rs` : joueurs connectés, parties et chantiers
+- `src/server.rs` et `src/store.rs` : serveur web (Axum) et sauvegarde
+- `web/` : la page, incluse dans le programme compilé
+- `web/dessins/` : dessins originaux en SVG, et icônes de l'application en PNG
+
+Tests : `cargo test`
