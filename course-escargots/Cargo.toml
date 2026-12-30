@@ -1,0 +1,19 @@
+[package]
+name = "royaume-coquilles"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.93"
+description = "Jeu de village et d'attaque pour s'entraîner au calcul mental"
+publish = false
+
+[dependencies]
+axum = { version = "0.8.9", features = ["ws"] }
+fastrand = "2.5.0"
+futures-util = "0.3.34"
+rust-embed = { version = "8.14.0", features = ["mime-guess"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.29.0"

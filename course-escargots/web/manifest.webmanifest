@@ -1,0 +1,16 @@
+{
+  "name": "Le Royaume des Coquilles",
+  "short_name": "Coquilles",
+  "description": "Construis ton village et attaque des forts en faisant du calcul mental.",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#5ba63f",
+  "theme_color": "#2b2140",
+  "icons": [
+    { "src": "dessins/app/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "dessins/app/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "dessins/app/icone-pleine-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
