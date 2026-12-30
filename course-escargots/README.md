@@ -11,6 +11,7 @@ Le dossier s'appelle encore `course-escargots`, le nom de la première version.
   réponse frappe. Tant que la tour ennemie est debout, une erreur coûte une troupe.
 - **Se battre à plusieurs** (2 à 4 joueurs, chacun sur son écran) : chacun attaque le
   village du joueur suivant. Tous les villages ont la même solidité, pour rester juste.
+  Un joueur qui perd la connexion garde sa place 2 minutes.
 
 ## Apprendre
 

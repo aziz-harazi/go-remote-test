@@ -25,7 +25,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
     println!("Progression enregistrée dans {file}. Ctrl+C pour arrêter.");
 
-    tokio::spawn(app.clone().save_often());
+    tokio::spawn(app.clone().maintain());
     tokio::select! {
         result = axum::serve(listener, app.clone().router()) => result?,
         result = tokio::signal::ctrl_c() => result?,

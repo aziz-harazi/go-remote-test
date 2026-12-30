@@ -33,6 +33,8 @@ pub enum Mode {
 
 struct Fighter {
     id: PlayerId,
+    /// Connexion perdue : sa place est gardée un moment.
+    away: bool,
     name: String,
     difficulty: Difficulty,
     character: String,
@@ -60,6 +62,7 @@ pub struct Reward {
 #[serde(rename_all = "camelCase")]
 pub struct FighterView {
     pub id: PlayerId,
+    pub away: bool,
     pub name: String,
     pub difficulty: Difficulty,
     pub character: String,
@@ -146,6 +149,7 @@ impl Battle {
         let color = (0..).find(|c| self.fighters.iter().all(|f| f.color != *c)).unwrap_or(0);
         self.fighters.push(Fighter {
             id,
+            away: false,
             name: profile.name.clone(),
             difficulty: profile.difficulty,
             character: profile.character.clone(),
@@ -169,6 +173,22 @@ impl Battle {
         self.fighters.retain(|f| f.id != id);
         if self.host_id == Some(id) {
             self.host_id = self.fighters.first().map(|f| f.id);
+        }
+    }
+
+    pub fn set_away(&mut self, id: PlayerId) {
+        self.fighters.iter_mut().filter(|f| f.id == id).for_each(|f| f.away = true);
+    }
+
+    /// Le joueur revient avec une nouvelle connexion, donc un nouveau numéro.
+    pub fn come_back(&mut self, old: PlayerId, new: PlayerId) {
+        for fighter in self.fighters.iter_mut().filter(|f| f.id == old) {
+            (fighter.id, fighter.away) = (new, false);
+        }
+        for id in [&mut self.host_id, &mut self.winner_id] {
+            if *id == Some(old) {
+                *id = Some(new);
+            }
         }
     }
 
@@ -261,6 +281,7 @@ impl Battle {
             let won = u32::from(self.fort().is_none() && self.winner_id == Some(f.id));
             FighterView {
                 id: f.id,
+                away: f.away,
                 name: f.name.clone(),
                 difficulty: f.difficulty,
                 character: f.character.clone(),

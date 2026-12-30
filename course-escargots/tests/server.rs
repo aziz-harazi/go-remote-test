@@ -18,10 +18,18 @@ struct Player {
 
 impl Player {
     async fn new(site: &str, name: &str) -> Self {
+        let (player, resumed) = Self::open(site, name, None).await;
+        assert!(!resumed);
+        player
+    }
+
+    /// Se connecte, et dit si une partie en cours a été retrouvée.
+    async fn open(site: &str, name: &str, token: Option<&str>) -> (Self, bool) {
         let (socket, _) = connect_async(format!("ws://{site}/ws")).await.unwrap();
         let mut player = Self { socket, waiting: VecDeque::new(), question: Value::Null, last: 0 };
-        assert!(player.ask(json!({ "type": "hello", "name": name })).await["error"].is_null());
-        player
+        let reply = player.ask(json!({ "type": "hello", "name": name, "token": token })).await;
+        assert!(reply["error"].is_null());
+        (player, reply["resumed"] == true)
     }
 
     async fn read(&mut self) -> Value {
@@ -156,6 +164,43 @@ async fn on_attaque_on_construit_et_on_retrouve_son_village() {
     let me = tablet.next("me").await["me"].clone();
     assert_eq!((&me["buildings"][1]["level"], &me["forts"][0]["stars"]), (&json!(1), &json!(3)));
     std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn un_joueur_deconnecte_retrouve_sa_bataille() {
+    let (_, site, _) = serve("retour").await;
+    let mut lina = Player::new(&site, "Lina").await;
+    let (mut sam, _) = Player::open(&site, "Sam", Some("sam")).await;
+    let code = lina.ask(json!({ "type": "create" })).await["code"].clone();
+    sam.ask(json!({ "type": "join", "code": code })).await;
+    lina.ask(json!({ "type": "start" })).await;
+    lina.question = lina.next("question").await["question"].clone();
+    sam.question = sam.next("question").await["question"].clone();
+    sam.answer_well().await;
+    let question = sam.question.clone();
+
+    // Coupure : les autres voient l'absence.
+    lina.waiting.clear();
+    drop(sam);
+    while lina.next("room").await["room"]["players"][1]["away"] != true {}
+    let (mut sam, resumed) = Player::open(&site, "Sam", Some("sam")).await;
+    assert!(resumed);
+    assert_eq!(sam.next("room").await["room"]["players"][1]["correct"], 1);
+    assert_eq!(sam.next("question").await["question"], question);
+
+    // Retour avant que l'ancienne connexion soit fermée, puis fin de partie pendant une absence.
+    let (again, resumed) = Player::open(&site, "Sam", Some("sam")).await;
+    assert!(resumed);
+    lina.waiting.clear();
+    drop((sam, again));
+    while lina.next("room").await["room"]["players"][1]["away"] != true {}
+    while !lina.question.is_null() {
+        lina.answer_well().await;
+    }
+    let (mut sam, resumed) = Player::open(&site, "Sam", Some("sam")).await;
+    assert!(resumed);
+    assert_eq!(sam.next("prize").await["prize"]["xp"], 10);
+    assert_eq!(sam.next("room").await["room"]["state"], "done");
 }
 
 #[tokio::test]

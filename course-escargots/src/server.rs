@@ -48,10 +48,11 @@ impl App {
         }
     }
 
-    /// Enregistre la progression toutes les 2 secondes, si elle a changé.
-    pub async fn save_often(self) {
+    /// Toutes les 2 secondes : enregistre ce qui a changé et libère les places abandonnées.
+    pub async fn maintain(self) {
         loop {
             tokio::time::sleep(Duration::from_secs(2)).await;
+            self.world().clean(now());
             self.save();
         }
     }
@@ -124,5 +125,5 @@ async fn talk(app: App, socket: WebSocket) {
             }
         }
     }
-    app.world().disconnect(id);
+    app.world().disconnect(id, now());
 }

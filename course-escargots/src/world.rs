@@ -14,6 +14,8 @@ use tokio::sync::mpsc::UnboundedSender;
 
 const NAME_MAX: usize = 12;
 const PROFILES_MAX: usize = 500;
+/// Temps pendant lequel la place d'un joueur déconnecté est gardée.
+const AWAY_MS: i64 = 120_000;
 const WORK_PENALTY_MS: i64 = 1500;
 /// Sans I ni O, trop proches de 1 et 0.
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -22,10 +24,12 @@ const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Command {
     /// Choisir son joueur. `legacy` : la progression gardée par l'ancienne version.
+    /// `token` : reconnaît la même page après une coupure.
     Hello {
         name: String,
         difficulty: Option<Difficulty>,
         legacy: Option<Value>,
+        token: Option<String>,
     },
     Refresh,
     Character {
@@ -72,6 +76,18 @@ struct Client {
     key: Option<String>,
     room: Option<String>,
     work: Option<Work>,
+    token: Option<String>,
+}
+
+/// Un joueur déconnecté en pleine partie.
+struct Away {
+    id: PlayerId,
+    token: String,
+    key: String,
+    room: String,
+    until: i64,
+    /// Gains reçus pendant l'absence, à montrer au retour.
+    prize: Option<Value>,
 }
 
 #[derive(Default)]
@@ -81,6 +97,7 @@ pub struct World {
     pub dirty: bool,
     clients: HashMap<PlayerId, Client>,
     battles: HashMap<String, Battle>,
+    away: Vec<Away>,
     last_id: PlayerId,
 }
 
@@ -93,13 +110,60 @@ impl World {
 
     pub fn connect(&mut self, out: UnboundedSender<String>) -> PlayerId {
         self.last_id += 1;
-        self.clients.insert(self.last_id, Client { out, key: None, room: None, work: None });
+        self.clients.insert(self.last_id, Client { out, key: None, room: None, work: None, token: None });
         self.last_id
     }
 
-    pub fn disconnect(&mut self, id: PlayerId) {
-        self.leave(id);
-        self.clients.remove(&id);
+    /// En partie, le joueur garde sa place un moment.
+    pub fn disconnect(&mut self, id: PlayerId, now: i64) {
+        let Some(client) = self.clients.remove(&id) else { return };
+        let Some(room) = client.room else { return };
+        if let (Some(token), Some(key)) = (client.token, client.key) {
+            if let Some(battle) = self.battles.get_mut(&room) {
+                battle.set_away(id);
+            }
+            self.share(&room);
+            self.away.push(Away { id, token, key, room, until: now + AWAY_MS, prize: None });
+        } else {
+            self.quit(id, &room);
+        }
+    }
+
+    /// Libère les places des joueurs qui ne sont pas revenus à temps.
+    pub fn clean(&mut self, now: i64) {
+        let gone: Vec<Away> = self.away.extract_if(.., |away| away.until <= now).collect();
+        for away in gone {
+            self.quit(away.id, &away.room);
+        }
+    }
+
+    /// Rend sa partie au joueur qui revient. Le téléphone peut revenir avant que
+    /// l'ancienne connexion ne soit vue comme coupée : on la remplace alors.
+    fn resume(&mut self, id: PlayerId, token: &str, now: i64) -> bool {
+        let old = self.clients.iter().find(|(other, c)| **other != id && c.token.as_deref() == Some(token));
+        if let Some(old) = old.map(|(old, _)| *old) {
+            self.disconnect(old, now);
+        }
+        let Some(at) = self.away.iter().position(|away| away.token == token) else { return false };
+        let away = self.away.swap_remove(at);
+        if self.clients.get(&id).and_then(|c| c.key.as_ref()) != Some(&away.key) {
+            self.quit(away.id, &away.room);
+            return false;
+        }
+        let Some(battle) = self.battles.get_mut(&away.room) else { return false };
+        battle.come_back(away.id, id);
+        let question = battle.question_for(id);
+        if let Some(client) = self.clients.get_mut(&id) {
+            client.room = Some(away.room.clone());
+        }
+        if let Some(prize) = away.prize {
+            self.send(id, &prize);
+        }
+        self.share(&away.room);
+        if question.is_some() {
+            self.send(id, &json!({ "type": "question", "question": question }));
+        }
+        true
     }
 
     /// Traite un message et répond avec le même numéro.
@@ -121,7 +185,12 @@ impl World {
 
     fn run(&mut self, id: PlayerId, command: Command, now: i64) -> Reply {
         match command {
-            Command::Hello { name, difficulty, legacy } => self.hello(id, &name, difficulty, legacy, now),
+            Command::Hello { name, difficulty, legacy, token } => {
+                self.hello(id, &name, difficulty, legacy, now)?;
+                let resumed = token.as_ref().is_some_and(|token| self.resume(id, token, now));
+                self.client(id)?.token = token;
+                Ok(json!({ "resumed": resumed }))
+            }
             Command::Refresh => self.change(id, now, |_| Ok(())),
             Command::Character { id: character } => self.change(id, now, |p| {
                 if !p.has_character(&character) {
@@ -382,9 +451,15 @@ impl World {
         let view = self.battles[code].view();
         for fighter in &view.players {
             let won = view.winner_id == Some(fighter.id);
-            let Ok(profile) = self.profile(fighter.id) else { continue };
-            let prize = profile.apply_battle(fighter, won, view.fort);
-            self.send(fighter.id, &json!({ "type": "prize", "prize": prize }));
+            let away = self.away.iter_mut().find(|away| away.id == fighter.id);
+            let key =
+                away.as_ref().map(|away| &away.key).or(self.clients.get(&fighter.id).and_then(|c| c.key.as_ref()));
+            let Some(profile) = key.and_then(|key| self.profiles.get_mut(key)) else { continue };
+            let prize = json!({ "type": "prize", "prize": profile.apply_battle(fighter, won, view.fort) });
+            match away {
+                Some(away) => away.prize = Some(prize),
+                None => self.send(fighter.id, &prize),
+            }
             self.send_me(fighter.id, now);
         }
     }
@@ -392,13 +467,18 @@ impl World {
     fn leave(&mut self, id: PlayerId) {
         let Some(client) = self.clients.get_mut(&id) else { return };
         client.work = None;
-        let Some(code) = client.room.take() else { return };
-        let Some(battle) = self.battles.get_mut(&code) else { return };
+        if let Some(code) = client.room.take() {
+            self.quit(id, &code);
+        }
+    }
+
+    fn quit(&mut self, id: PlayerId, code: &str) {
+        let Some(battle) = self.battles.get_mut(code) else { return };
         battle.remove(id);
         if battle.is_empty() {
-            self.battles.remove(&code);
+            self.battles.remove(code);
         } else {
-            self.share(&code);
+            self.share(code);
         }
     }
 
@@ -427,4 +507,42 @@ fn describe(checked: &Checked, penalty: i64) -> Value {
     json!({
         "correct": checked.correct, "answer": checked.question.answer, "tip": checked.question.tip, "wait": wait,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::sync::mpsc::unbounded_channel;
+
+    #[test]
+    fn une_place_abandonnee_est_liberee() {
+        let mut world = World::default();
+        let (out, _messages) = unbounded_channel();
+        let ids = ["Lina", "Sam"].map(|name| {
+            let id = world.connect(out.clone());
+            world.receive(id, &json!({ "type": "hello", "name": name, "token": name }).to_string(), 0);
+            id
+        });
+        world.receive(ids[0], r#"{ "type": "create" }"#, 0);
+        let code = world.battles.keys().next().unwrap().clone();
+        world.receive(ids[1], &json!({ "type": "join", "code": code }).to_string(), 0);
+
+        world.disconnect(ids[0], 1000);
+        world.clean(1000 + AWAY_MS - 1);
+        assert_eq!(world.battles[&code].ids(), ids);
+        world.clean(1000 + AWAY_MS);
+        assert_eq!((world.battles[&code].ids(), world.battles[&code].host_id), (vec![ids[1]], Some(ids[1])));
+        world.disconnect(ids[1], 0);
+        world.clean(AWAY_MS);
+        assert!(world.battles.is_empty() && world.away.is_empty());
+
+        // Avec un autre prénom, on ne reprend pas la partie, et la place est rendue.
+        let id = world.connect(out.clone());
+        world.receive(id, r#"{ "type": "hello", "name": "Lina", "token": "x" }"#, 0);
+        world.receive(id, r#"{ "type": "create" }"#, 0);
+        world.disconnect(id, 0);
+        let id = world.connect(out);
+        world.receive(id, r#"{ "type": "hello", "name": "Sam", "token": "x" }"#, 0);
+        assert!(world.battles.is_empty() && world.away.is_empty());
+    }
 }

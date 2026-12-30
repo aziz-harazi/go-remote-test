@@ -55,6 +55,14 @@ function remember(values) {
 let socket = null;
 let lastId = 0;
 let waiting = new Map();
+let retry = null;
+
+// Reconnaît cette page après une coupure. Propre à l'onglet.
+let token = String(Math.random());
+try {
+  token = sessionStorage.getItem('token') ?? token;
+  sessionStorage.setItem('token', token);
+} catch { /* sans stockage, le retour marche tant que la page reste ouverte */ }
 
 function send(type, data = {}, then = null) {
   if (socket?.readyState !== WebSocket.OPEN) return say('Pas de connexion au serveur. Réessaie dans un instant.');
@@ -65,8 +73,9 @@ function send(type, data = {}, then = null) {
 
 function hello(name, difficulty, then) {
   const legacy = memory.profiles[name.trim().toLowerCase()];
-  send('hello', { name, difficulty, legacy }, () => {
+  send('hello', { name, difficulty, legacy, token }, ({ resumed }) => {
     remember({ player: me.name });
+    if (!resumed && $('home').hidden) goHome(); // la partie n'existe plus
     then?.();
   });
 }
@@ -103,6 +112,7 @@ const handlers = {
 };
 
 function connect() {
+  clearTimeout(retry);
   socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   socket.onopen = () => {
     say();
@@ -113,13 +123,35 @@ function connect() {
     const message = JSON.parse(event.data);
     handlers[message.type]?.(message);
   };
-  socket.onclose = () => {
-    waiting = new Map();
-    if ($('home').hidden) goHome();
-    say('Connexion perdue. Ta progression est gardée.');
-    setTimeout(connect, 1500);
-  };
+  socket.onclose = lost;
 }
+
+function lost() {
+  waiting = new Map();
+  for (const button of $('choices').children) button.disabled = true;
+  say(room ? 'Connexion perdue. Ta place est gardée, on revient…' : 'Connexion perdue. Ta progression est gardée.');
+  clearTimeout(retry);
+  retry = setTimeout(connect, 1500);
+}
+
+/** Au réveil du téléphone, la connexion peut sembler ouverte alors qu'elle est morte. */
+function wake() {
+  if (document.hidden || !me) return;
+  const checked = socket;
+  if (checked.readyState === WebSocket.CONNECTING) return;
+  const restart = () => {
+    if (socket !== checked) return;
+    checked.onclose = null;
+    checked.onmessage = null;
+    checked.close();
+    lost();
+    connect();
+  };
+  if (checked.readyState !== WebSocket.OPEN) return restart();
+  const timeout = setTimeout(restart, 2000);
+  send('refresh', {}, () => clearTimeout(timeout));
+}
+document.addEventListener('visibilitychange', wake);
 
 // --- Sons ---
 
@@ -150,7 +182,7 @@ function drawSound() {
 // --- Éléments communs ---
 
 function say(text = '') { $('message').textContent = text; }
-const label = (player) => player.name + (player.id === you ? ' (toi)' : '');
+const label = (player) => player.name + (player.id === you ? ' (toi)' : player.away ? ' (absent)' : '');
 const mine = () => room?.players.find((player) => player.id === you);
 
 function show(screen) {
@@ -396,7 +428,7 @@ function drawBattle() {
   });
   $('rivals').hidden = room.solo;
   $('rivals').replaceChildren(...room.players.filter((p) => p !== player)
-    .map((p) => el('li', '', hero(p.character, p.hat), `${p.name} : ${p.percent} %`)));
+    .map((p) => el('li', '', hero(p.character, p.hat), `${label(p)} : ${p.percent} %`)));
   moveArmy();
 }
 
@@ -499,7 +531,10 @@ function answer(choice) {
   for (const button of buttons) button.disabled = true;
   const asked = $('question').textContent;
   send('answer', { choice, target }, (result) => {
-    if (result.ignored) return;
+    if (result.ignored) {
+      for (const button of buttons) button.disabled = false;
+      return;
+    }
     if (result.work) setBar($('work-bar'), result.work.done, result.work.goal, `${result.work.done} sur ${result.work.goal}`);
     if (result.correct) {
       play(660, 880);
