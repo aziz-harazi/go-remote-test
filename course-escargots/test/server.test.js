@@ -38,7 +38,7 @@ test('une partie complète à deux joueurs par WebSocket', async () => {
   assert.equal((await sam.emitWithAck('start', {})).ok, false);
   assert.equal((await lina.emitWithAck('start', {})).ok, true);
   for (const question of await Promise.all(questions)) {
-    assert.deepEqual(Object.keys(question), ['text', 'choices']);
+    assert.deepEqual(Object.keys(question), ['text', 'choices', 'review']);
   }
 
   let view;
@@ -56,6 +56,15 @@ test('une partie complète à deux joueurs par WebSocket', async () => {
   assert.equal((await left).hostId, sam.id);
   await sam.emitWithAck('leave', {});
   assert.equal(app.races.size, 0);
+});
+
+test('une partie en solo démarre avec un seul joueur', async () => {
+  const socket = await player();
+  await socket.emitWithAck('create', { name: 'Lina', solo: true, focus: 't7' });
+  const question = next(socket, 'question');
+  assert.equal((await socket.emitWithAck('start', {})).ok, true);
+  assert.match((await question).text, /^7 ×/);
+  await socket.emitWithAck('leave', {});
 });
 
 test('un code inconnu ou un message vide donne une erreur propre', async () => {

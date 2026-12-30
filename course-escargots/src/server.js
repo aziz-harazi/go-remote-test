@@ -38,9 +38,9 @@ export function createApp() {
       });
     };
 
-    const enter = (target, { name, level }) => {
+    const enter = (target, player) => {
       if (race) throw new Error('Tu es déjà dans une partie.');
-      target.add(socket.id, name, level);
+      target.add(socket.id, player);
       race = target;
       races.set(race.code, race);
       socket.join(race.code);
@@ -57,7 +57,7 @@ export function createApp() {
       race = null;
     };
 
-    on('create', (data) => enter(new Race(newCode()), data));
+    on('create', (data) => enter(new Race(newCode(), data), data));
 
     on('join', (data) => {
       const target = races.get(String(data.code ?? '').trim().toUpperCase());

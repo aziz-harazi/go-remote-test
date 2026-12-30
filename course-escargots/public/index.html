@@ -3,117 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b2140">
 <title>Course d'escargots</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<svg width="0" height="0" aria-hidden="true" style="position:absolute">
-  <symbol id="snail" viewBox="0 0 64 48">
-    <path d="M4 44c0-6 8-8 18-8h20c4 0 5-6 5-12 0-5 3-8 7-8s7 4 7 9c0 12-5 19-15 19z" fill="#f3d3a2"/>
-    <path d="M51 17l-3-9M57 17l3-9" stroke="#f3d3a2" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="48" cy="7" r="3" fill="#2b2140"/><circle cx="60" cy="7" r="3" fill="#2b2140"/>
-    <path d="M53 29q3 2 5-1" stroke="#2b2140" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    <circle cx="27" cy="23" r="17" fill="currentColor"/>
-    <path d="M27 23c0-3 5-3 5 1 0 6-11 6-11-1 0-10 17-10 17 1" stroke="#fff" stroke-opacity=".75" stroke-width="3" fill="none" stroke-linecap="round"/>
-  </symbol>
-  <symbol id="finish0" viewBox="0 0 48 48">
-    <path d="M24 46C6 46 0 34 4 24c-2-9 6-15 12-13 4-8 14-7 17 0 8-1 13 6 11 14 4 12-3 21-20 21z" fill="#2f9e3f"/>
-    <path d="M24 44c-10-2-13-12-10-19 2-6 8-8 11-6 8 0 11 7 9 13-1 7-4 11-10 12z" fill="#8edb5b"/>
-    <path d="M24 44V24M24 36l-6-6M24 34l6-6" stroke="#f1ffd9" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  </symbol>
-  <symbol id="finish1" viewBox="0 0 48 48">
-    <path d="M18 24h12l3 20c-5 3-13 3-18 0z" fill="#fff0d6"/><path d="M2 27C4 9 14 3 24 3s20 6 22 24c-12 5-32 5-44 0z" fill="#d93a3a"/>
-    <circle cx="16" cy="16" r="4" fill="#fff"/><circle cx="31" cy="12" r="3.5" fill="#fff"/><circle cx="36" cy="22" r="3" fill="#fff"/><circle cx="24" cy="23" r="2.5" fill="#fff"/>
-  </symbol>
-  <symbol id="finish2" viewBox="0 0 48 48">
-    <circle cx="24" cy="27" r="20" fill="#ffe37a" opacity=".35"/><path d="M16 11q8-14 16 0" stroke="#fff" stroke-width="3" fill="none"/>
-    <rect x="11" y="10" width="26" height="6" rx="3" fill="#e0912f"/><rect x="13" y="16" width="22" height="24" rx="5" fill="#ffe37a"/><rect x="11" y="40" width="26" height="6" rx="3" fill="#e0912f"/>
-    <circle cx="24" cy="28" r="5" fill="#fff"/>
-  </symbol>
-  <symbol id="scene0" viewBox="0 0 400 130" preserveAspectRatio="xMidYMax slice">
-    <rect width="400" height="130" fill="#8fdcf5"/><circle cx="335" cy="32" r="19" fill="#ffd84a"/>
-    <path d="M50 38q8-16 22-8 14-8 20 8zM205 28q8-14 20-7 12-7 18 7z" fill="#fff"/>
-    <path d="M0 88q90-45 200-12t200-14v68H0z" fill="#a5e07c"/><path d="M0 104q100-16 200 0t200-4v30H0z" fill="#8a5a35"/>
-    <g fill="#f58a2c"><path d="M52 96h20l-10 32zM112 100h20l-10 30zM330 98h20l-10 30z"/></g>
-    <g stroke="#2f9e3f" stroke-width="5" stroke-linecap="round"><path d="M62 96V72M62 96l-9-19M62 96l9-19M122 100V78M122 100l-9-18M122 100l9-18M340 98V74M340 98l-9-19M340 98l9-19"/></g>
-    <path d="M205 112V64M255 112V60" stroke="#2f9e3f" stroke-width="5"/><g fill="#e4472f"><circle cx="196" cy="84" r="11"/><circle cx="215" cy="72" r="10"/><circle cx="246" cy="76" r="11"/><circle cx="265" cy="90" r="10"/></g>
-  </symbol>
-  <symbol id="scene1" viewBox="0 0 400 130" preserveAspectRatio="xMidYMax slice">
-    <rect width="400" height="130" fill="#f7c987"/><g fill="#d98f57"><path d="M20 0h26v130H20zM130 0h20v130h-20zM262 0h24v130h-24zM355 0h22v130h-22z"/></g>
-    <g fill="#c25a2e"><circle cx="30" cy="4" r="38"/><circle cx="95" cy="-6" r="36"/><circle cx="150" cy="6" r="34"/><circle cx="215" cy="-8" r="38"/><circle cx="275" cy="4" r="36"/><circle cx="330" cy="-6" r="34"/><circle cx="385" cy="6" r="36"/></g>
-    <path d="M0 108q100-18 200-2t200-4v28H0z" fill="#7d4a2b"/>
-    <g fill="#fff0d6"><path d="M80 78h18l4 36H76zM206 88h14l3 26h-20zM310 72h20l4 40h-28z"/></g>
-    <path d="M54 82q6-34 35-34t35 34q-35 9-70 0z" fill="#d93a3a"/><path d="M188 92q5-24 25-24t25 24q-25 7-50 0z" fill="#8a3fc0"/><path d="M282 78q7-38 38-38t38 38q-38 9-76 0z" fill="#d93a3a"/>
-    <g fill="#fff"><circle cx="78" cy="68" r="5"/><circle cx="98" cy="62" r="5"/><circle cx="207" cy="80" r="4"/><circle cx="306" cy="62" r="6"/><circle cx="330" cy="56" r="5"/><circle cx="340" cy="70" r="4"/></g>
-  </symbol>
-  <symbol id="scene2" viewBox="0 0 400 130" preserveAspectRatio="xMidYMax slice">
-    <rect width="400" height="130" fill="#2b2b6b"/><circle cx="325" cy="34" r="21" fill="#fff3c4"/><circle cx="334" cy="28" r="18" fill="#2b2b6b"/>
-    <g fill="#fff"><circle cx="40" cy="20" r="2"/><circle cx="105" cy="34" r="1.6"/><circle cx="170" cy="14" r="2"/><circle cx="230" cy="30" r="1.6"/><circle cx="270" cy="12" r="2"/><circle cx="375" cy="50" r="1.6"/></g>
-    <path d="M0 86q100-34 210-8t190-14v66H0z" fill="#3d4a94"/><path d="M0 108q100-16 200-2t200-2v26H0z" fill="#1d4a52"/>
-    <path d="M60 116q0-30 10-44M80 116q2-20-6-34M205 116q0-30-10-42M345 116q0-30 10-44M330 116q0-20-8-30" stroke="#2f8a72" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <g fill="#ffe37a"><g opacity=".3"><circle cx="100" cy="70" r="11"/><circle cx="160" cy="92" r="10"/><circle cx="240" cy="66" r="12"/><circle cx="295" cy="90" r="10"/></g><circle cx="100" cy="70" r="4"/><circle cx="160" cy="92" r="4"/><circle cx="240" cy="66" r="4.5"/><circle cx="295" cy="90" r="4"/></g>
-  </symbol>
-</svg>
+<body data-place="0">
+<header id="hud">
+  <div id="hud-face"></div>
+  <div class="hud-main">
+    <div class="hud-line"><span id="hud-name"></span><span id="hud-level"></span></div>
+    <div class="bar" id="hud-bar" role="progressbar" aria-label="Expérience"><i></i><span id="hud-xp"></span></div>
+  </div>
+  <div id="hud-coins"></div>
+  <button id="sound" type="button"></button>
+</header>
 
 <main>
   <section id="home">
-    <h1>Course d'escargots</h1>
-    <div class="scene"><svg aria-hidden="true"><use href="#scene0"/></svg></div>
-    <p>Au Royaume des Coquilles, les escargots avancent grâce au calcul. Le premier arrivé porte la couronne du jour !</p>
-    <form id="entry">
-      <label for="name">Ton prénom</label>
-      <input id="name" maxlength="12" autocomplete="off" required>
-      <fieldset>
-        <legend>Ton niveau</legend>
-        <div class="levels">
-          <label><input type="radio" name="level" value="facile"><span>Facile</span></label>
-          <label><input type="radio" name="level" value="moyen" checked><span>Moyen</span></label>
-          <label><input type="radio" name="level" value="difficile"><span>Difficile</span></label>
+    <div class="stage"><h1>Course d'escargots</h1><div class="scene"></div><div class="hero"></div></div>
+
+    <div class="panel" id="tab-play">
+      <ol id="path" aria-label="Chemin des niveaux"></ol>
+      <form id="entry">
+        <label for="name">Ton prénom</label>
+        <input id="name" maxlength="12" autocomplete="off" required>
+        <fieldset>
+          <legend>Difficulté</legend>
+          <div class="levels">
+            <label><input type="radio" name="level" value="facile"><span>Facile</span></label>
+            <label><input type="radio" name="level" value="moyen" checked><span>Moyen</span></label>
+            <label><input type="radio" name="level" value="difficile"><span>Difficile</span></label>
+          </div>
+        </fieldset>
+        <button class="big green" type="submit" value="solo">Jouer seul</button>
+        <button class="big blue" type="submit" value="create">Créer une partie à plusieurs</button>
+        <label for="code">Rejoindre avec un code</label>
+        <div class="join">
+          <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+          <button class="orange" type="submit" value="join">Rejoindre</button>
         </div>
-      </fieldset>
-      <button id="create" type="submit" value="create">Créer une partie</button>
-      <label for="code">Ou rejoins avec un code</label>
-      <div class="join">
-        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
-        <button id="join" type="submit" value="join" class="second">Rejoindre</button>
-      </div>
-    </form>
+      </form>
+    </div>
+
+    <div class="panel" id="tab-heroes" hidden>
+      <h2>Personnages</h2>
+      <div class="cards" id="characters"></div>
+      <h2>Chapeaux</h2>
+      <div class="cards" id="hats"></div>
+    </div>
+
+    <div class="panel" id="tab-book" hidden>
+      <h2>Mon carnet</h2>
+      <p id="advice"></p>
+      <div id="skills"></div>
+    </div>
+
+    <div class="panel" id="tab-badges" hidden>
+      <h2>Mes trophées</h2>
+      <div class="cards" id="badges"></div>
+    </div>
   </section>
 
   <section id="lobby" hidden>
-    <h1>La ligne de départ</h1>
-    <div class="scene"></div>
-    <p class="story"></p>
-    <p>Donne ce code aux autres joueurs :</p>
-    <p id="room-code"></p>
-    <ul id="racers"></ul>
-    <button id="start" type="button">Lancer la course</button>
-    <p id="waiting"></p>
-    <button class="link quit" type="button">Quitter la partie</button>
+    <div class="stage"><h1>Ligne de départ</h1><div class="scene"></div><div class="hero"></div></div>
+    <div class="panel">
+      <p class="story"></p>
+      <p>Donne ce code aux autres joueurs :</p>
+      <p id="room-code"></p>
+      <ul id="racers"></ul>
+      <button class="big green" id="start" type="button">Lancer la course</button>
+      <p id="waiting"></p>
+      <button class="link quit" type="button">Quitter la partie</button>
+    </div>
   </section>
 
   <section id="race" hidden>
-    <div class="scene"></div>
     <h2 class="place"></h2>
     <div id="track"></div>
-    <p id="question"></p>
-    <div id="choices"></div>
-    <p id="feedback" aria-live="polite"></p>
-    <button class="link quit" type="button">Quitter la partie</button>
+    <div class="panel">
+      <p id="combo" aria-live="polite"></p>
+      <p id="question"></p>
+      <div id="choices"></div>
+      <div id="tip" hidden>
+        <p id="tip-title"></p>
+        <p id="tip-text"></p>
+        <button class="big green" id="tip-ok" type="button">J'ai compris</button>
+      </div>
+      <button class="link quit" type="button">Quitter la partie</button>
+    </div>
   </section>
 
   <section id="done" hidden>
-    <h1 id="winner"></h1>
-    <div id="results"></div>
-    <button id="again" type="button">Refaire une course</button>
-    <p id="again-wait"></p>
-    <button class="link quit" type="button">Quitter la partie</button>
+    <div class="stage"><h1 id="winner"></h1><div class="scene"></div><div class="hero"></div></div>
+    <div class="panel">
+      <div id="gains"></div>
+      <div class="bar tall" id="done-bar"><i></i><span></span></div>
+      <div id="unlocks"></div>
+      <div id="results"></div>
+      <button class="big green" id="again" type="button">Course suivante</button>
+      <p id="again-wait"></p>
+      <button class="link quit" type="button">Retour à l'accueil</button>
+    </div>
   </section>
-
-  <p id="message" role="alert"></p>
 </main>
 
+<p id="message" role="alert"></p>
+
+<nav id="tabs">
+  <button type="button" data-tab="play" data-icon="play">Jouer</button>
+  <button type="button" data-tab="heroes" data-icon="hero">Héros</button>
+  <button type="button" data-tab="book" data-icon="book">Carnet</button>
+  <button type="button" data-tab="badges" data-icon="cup">Trophées</button>
+</nav>
+
 <script src="/socket.io/socket.io.js"></script>
-<script src="client.js"></script>
+<script type="module" src="client.js"></script>
 </body>
 </html>
