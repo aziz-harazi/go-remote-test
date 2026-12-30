@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyRace, buyHat, levelOf, newProfile, record, stars, toPractice,
+  applyBattle, buyHat, levelOf, newProfile, record, stars, toPractice,
 } from '../public/progress.js';
 
 const result = (values = {}) => ({
-  player: { position: 10, bestStreak: 4, reward: { coins: 15, xp: 130 }, ...values },
-  won: true, solo: true, place: 0,
+  player: { correct: 7, stars: 3, bestStreak: 4, reward: { coins: 29, xp: 100 } }, won: true, fort: 1, ...values,
 });
 
 test('les niveaux demandent de plus en plus de points', () => {
@@ -16,14 +15,24 @@ test('les niveaux demandent de plus en plus de points', () => {
   assert.equal(levelOf(2700).level, 10);
 });
 
-test('une course donne niveau, personnage, trophée et pièces', () => {
+test('une attaque donne niveau, personnage, trophée et pièces', () => {
   const profile = newProfile('Lina');
-  const prize = applyRace(profile, result());
+  const prize = applyBattle(profile, result());
   assert.equal(prize.level, 2);
   assert.deepEqual(prize.characters.map((c) => c.id), ['chat']);
-  assert.deepEqual(prize.badges.map((b) => b.id), ['course']); // gagner seul n'est pas « Champion »
-  assert.equal(profile.coins, 15 + 10 + 15);
-  assert.deepEqual(applyRace(profile, result()).badges, []);
+  assert.deepEqual(prize.badges.map((b) => b.id), ['course']); // prendre un fort n'est pas « Champion »
+  assert.equal(prize.coins, 29 + 3 * 10 + 10 + 15);
+  assert.equal(profile.coins, prize.coins);
+  // Les étoiles d'un fort ne paient qu'une fois, et un moins bon score ne les efface pas.
+  const again = applyBattle(profile, result({ player: { ...result().player, stars: 1, reward: { coins: 5, xp: 0 } } }));
+  assert.equal(again.coins, 5);
+  assert.equal(profile.forts[1], 3);
+});
+
+test("la bibliothèque augmente l'expérience", () => {
+  const profile = newProfile();
+  profile.village.biblio = 3;
+  assert.equal(applyBattle(profile, result()).xp, 130);
 });
 
 test('les étoiles suivent les 10 dernières réponses', () => {

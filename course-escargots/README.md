@@ -1,27 +1,30 @@
-# Course d'escargots
+# Le Royaume des Coquilles
 
-Jeu de calcul mental pour s'entraîner seul ou à plusieurs (2 à 4 joueurs, chacun
-sur son écran). Chaque bonne réponse fait avancer son personnage ; le premier à 10 gagne.
+Jeu de village et d'attaque pour s'entraîner au calcul mental, seul ou à plusieurs.
+Le dossier s'appelle encore `course-escargots`, le nom de la première version.
+
+## Jouer
+
+- **Construire** : château, mine d'or, caserne, tour de garde et bibliothèque, sur
+  5 niveaux. Un chantier avance à chaque calcul réussi.
+- **Attaquer** : 10 forts de plus en plus solides. On choisit sa cible et chaque bonne
+  réponse frappe. Tant que la tour ennemie est debout, une erreur coûte une troupe.
+- **Se battre à plusieurs** (2 à 4 joueurs, chacun sur son écran) : chacun attaque le
+  village du joueur suivant. Tous les villages ont la même solidité, pour rester juste.
 
 ## Apprendre
 
 - Après une erreur, le jeu explique une façon simple de trouver le résultat.
-- Un calcul raté revient plus tard dans la course, pour être corrigé.
+- Un calcul raté revient plus tard, pour être corrigé.
 - Le carnet donne de 0 à 3 étoiles par table et par opération, selon les 10 dernières
   réponses, et permet de s'entraîner sur une seule d'entre elles.
+- Les chantiers reprennent plus souvent ce qui pose problème.
 
 ## Progresser
 
-- Chaque course rapporte des points d'expérience (XP) et des pièces, même sans gagner.
-- Monter de niveau débloque des personnages ; les pièces achètent des chapeaux.
-- Six trophées sont à gagner.
+- Les attaques rapportent des pièces et de l'expérience, même sans gagner.
+- 7 personnages à débloquer, 5 chapeaux à acheter, 7 trophées.
 - La progression est enregistrée par prénom dans le navigateur, pour l'adresse utilisée.
-
-## L'univers
-
-Au Royaume des Coquilles, tous les animaux portent une coquille : Spirale, Bavou,
-Caramel, Zigzag, Pompon, Braise et Astra. Chaque nouvelle course change de lieu : le
-Grand Potager, la Forêt aux Champignons, puis la Nuit des Lucioles.
 
 ## Lancer le jeu
 
@@ -45,9 +48,11 @@ l'adresse « Sur le même Wi-Fi ». Un joueur crée la partie, les autres entren
 
 ## Code
 
-- `src/game.js` : règles du jeu
+- `src/game.js` : règles des batailles
 - `src/server.js` : serveur Express et Socket.IO
+- `public/village.js` : bâtiments, prix, mine et forts
+- `public/questions.js` : calculs et astuces
 - `public/progress.js` : niveaux, récompenses et carnet
-- `public/art.js` : dessins
+- `public/world.js` et `public/art.js` : dessins
 - `public/client.js` : page du jeu
 - `npm test` : tests des règles, de la progression et d'une partie complète par WebSocket

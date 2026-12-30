@@ -1,118 +1,39 @@
-// Règles du jeu, sans aucune dépendance au réseau.
+// Règles des batailles, sans aucune dépendance au réseau.
 import { CHARACTERS, HATS, SKILLS } from '../public/progress.js';
+import { makeQuestion, withChoices } from '../public/questions.js';
+import {
+  cleanVillage, destroyed, fortField, FORTS, starsFor, villageField,
+} from '../public/village.js';
 
-export const GOAL = 10;
 export const MAX_PLAYERS = 4;
 export const PENALTY_MS = 2500; // le temps de lire l'astuce
 export const REVIEW_AFTER = 3; // un calcul raté revient après 3 autres réponses
-export const PLACES = 3; // potager, forêt, nuit des lucioles
+export const SUPER_EVERY = 3; // série qui déclenche un super coup
+export const TROOPS = 4;
+export const PLACES = 3; // prairie, automne, nuit
 export const LEVELS = ['facile', 'moyen', 'difficile'];
 
-const int = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-const pick = (list) => list[int(0, list.length - 1)];
 const known = (list, id) => list.some((item) => item.id === id);
 
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = int(0, i);
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
-const RANGES = {
-  facile: { sum: [2, 20], table: [2, 5], factor: [1, 10] },
-  moyen: { sum: [10, 99], table: [2, 10], factor: [2, 10] },
-  difficile: { sum: [100, 999], table: [11, 25], factor: [2, 9] },
-};
-
-/** Découpe un nombre : 238 donne [200, 30, 8]. */
-const parts = (n) => [Math.floor(n / 100) * 100, Math.floor((n % 100) / 10) * 10, n % 10].filter(Boolean);
-
-/** Enchaîne les étapes : « 47 + 30 = 77, puis 77 + 8 = 85 ». */
-function chain(start, sign, steps) {
-  let total = start;
-  return steps.map((step) => {
-    const from = total;
-    total = sign === '+' ? total + step : total - step;
-    return `${from} ${sign} ${step} = ${total}`;
-  }).join(', puis ');
-}
-
-/** Explique une façon simple de trouver le résultat, qui termine toujours l'astuce. */
-export function explain(a, operation, b) {
-  if (operation === '×') {
-    const result = a * b;
-    if (a > 10) {
-      const tens = Math.floor(a / 10) * 10;
-      const units = a % 10;
-      if (!units) return `${a / 10} × ${b} = ${(a / 10) * b}, donc ${a} × ${b} = ${result}`;
-      return `${tens} × ${b} = ${tens * b} et ${units} × ${b} = ${units * b}. En tout : ${tens * b} + ${units * b} = ${result}`;
-    }
-    const other = (n) => (a === n ? b : a);
-    const has = (n) => a === n || b === n;
-    if (has(1)) return `Une seule fois ${other(1)}, c'est ${result}`;
-    if (has(10)) return `${other(10)} fois une dizaine, c'est ${result}`;
-    if (has(2)) return `C'est le double de ${other(2)} : ${other(2)} + ${other(2)} = ${result}`;
-    if (has(9)) return `${other(9)} × 10 = ${other(9) * 10}, puis on enlève ${other(9)} : ${other(9) * 10} − ${other(9)} = ${result}`;
-    if (has(5)) return `${other(5)} × 10 = ${other(5) * 10}, et la moitié, c'est ${result}`;
-    return `${a} × ${b - 1} = ${a * (b - 1)}, puis on ajoute ${a} : ${a * (b - 1)} + ${a} = ${result}`;
-  }
-  // Petits nombres : on passe par la dizaine.
-  const toTen = operation === '+' ? (10 - (a % 10)) % 10 : a % 10;
-  if (b < 10 && toTen && toTen < b) return chain(a, operation, [toTen, b - toTen]);
-  return chain(a, operation, parts(b));
-}
-
-const withChoices = (question) => ({
-  ...question,
-  choices: shuffle([question.answer, ...shuffle([...question.wrong]).slice(0, 3)]),
-});
-
-/** Crée un calcul. `focus` limite à une compétence du carnet (« t7 », « plus »…). */
-export function makeQuestion(level, focus = null) {
-  const range = RANGES[level] ?? RANGES.moyen;
-  const operation = { plus: '+', moins: '−' }[focus] ?? (focus ? '×' : pick(['+', '−', '×']));
-  let a;
-  let b;
-  let answer;
-  let skill;
-  if (operation === '×') {
-    if (focus === 'grand') [a, b] = [int(11, 25), int(2, 9)];
-    else if (focus) [a, b] = [Number(focus.slice(1)), int(2, 10)];
-    else [a, b] = [int(...range.table), int(...range.factor)];
-    answer = a * b;
-    skill = a > 10 ? 'grand' : `t${a}`;
-  } else {
-    a = int(...range.sum);
-    b = int(...range.sum);
-    if (operation === '−' && b > a) [a, b] = [b, a];
-    answer = operation === '+' ? a + b : a - b;
-    skill = operation === '+' ? 'plus' : 'moins';
-  }
-
-  // Fausses réponses plausibles : table voisine, retenue oubliée, petite erreur.
-  const near = operation === '×'
-    ? [answer + a, answer - a, answer + b, answer - b, answer + 1, answer - 1]
-    : [answer + 10, answer - 10, answer + 1, answer - 1, answer + 2, answer - 2];
-  const wrong = [...new Set(near)].filter((n) => n >= 0 && n !== answer);
-  return withChoices({ text: `${a} ${operation} ${b}`, answer, skill, tip: explain(a, operation, b), wrong });
-}
-
-export class Race {
-  constructor(code, { solo = false, focus = null } = {}) {
+/**
+ * Seul (`solo`), on attaque un fort et chaque erreur peut coûter une troupe.
+ * À plusieurs, chacun attaque le village du joueur suivant ; le premier à tout détruire gagne.
+ */
+export class Battle {
+  constructor(code, { solo = false, focus = null, fort = 1 } = {}) {
     this.code = code;
     this.solo = Boolean(solo);
     this.focus = this.solo && known(SKILLS, focus) ? focus : null;
-    this.state = 'lobby'; // lobby | race | done
+    this.fort = this.solo ? Math.min(FORTS.length, Math.max(1, Math.trunc(Number(fort)) || 1)) : null;
+    this.state = 'lobby'; // lobby | battle | done
     this.players = new Map();
     this.hostId = null;
     this.winnerId = null;
-    this.place = 0;
+    this.place = this.solo ? (this.fort - 1) % PLACES : 0;
   }
 
-  add(id, { name, level, character, hat } = {}) {
-    if (this.state !== 'lobby') throw new Error('La course a déjà commencé.');
+  add(id, { name, level, character, hat, village } = {}) {
+    if (this.state !== 'lobby') throw new Error('La bataille a déjà commencé.');
     if (this.players.size >= (this.solo ? 1 : MAX_PLAYERS)) throw new Error('Cette partie est complète.');
     const cleanName = String(name ?? '').trim().slice(0, 12);
     if (!cleanName) throw new Error('Écris ton prénom pour jouer.');
@@ -123,15 +44,17 @@ export class Race {
       level: LEVELS.includes(level) ? level : 'moyen',
       character: known(CHARACTERS, character) ? character : 'escargot',
       hat: known(HATS, hat) ? hat : null,
+      village: cleanVillage(village),
       color: [0, 1, 2, 3].find((c) => !used.has(c)),
     });
-    this.#reset(this.players.get(id));
+    this.#reset(this.players.get(id), [], '');
     this.hostId ??= id;
   }
 
-  #reset(player) {
+  #reset(player, field, against) {
     Object.assign(player, {
-      position: 0, answered: 0, streak: 0, bestStreak: 0, bonus: 0,
+      field, against, correct: 0, answered: 0, streak: 0, bestStreak: 0,
+      troops: TROOPS, shields: this.solo ? player.village.tour : 0,
       missed: [], review: [], question: null, lockedUntil: 0,
     });
   }
@@ -142,16 +65,19 @@ export class Race {
   }
 
   start(id) {
-    if (id !== this.hostId) throw new Error('Seul le créateur de la partie peut lancer la course.');
-    if (this.state === 'race') throw new Error('La course a déjà commencé.');
+    if (id !== this.hostId) throw new Error('Seul le créateur de la partie peut lancer la bataille.');
+    if (this.state === 'battle') throw new Error('La bataille a déjà commencé.');
     if (!this.solo && this.players.size < 2) throw new Error('Il faut au moins 2 joueurs.');
-    if (this.state === 'done') this.place = (this.place + 1) % PLACES;
-    this.state = 'race';
+    if (this.state === 'done' && !this.solo) this.place = (this.place + 1) % PLACES;
+    this.state = 'battle';
     this.winnerId = null;
-    for (const player of this.players.values()) {
-      this.#reset(player);
+    const players = [...this.players.values()];
+    players.forEach((player, i) => {
+      const rival = players[(i + 1) % players.length];
+      if (this.solo) this.#reset(player, fortField(this.fort), FORTS[this.fort - 1]);
+      else this.#reset(player, villageField(rival.village), rival.name);
       player.question = makeQuestion(player.level, this.focus);
-    }
+    });
   }
 
   #next(player) {
@@ -161,21 +87,38 @@ export class Race {
     return makeQuestion(player.level, this.focus);
   }
 
-  /** Renvoie null si la réponse est ignorée (trop tôt, course finie…). */
-  answer(id, choice, now = Date.now()) {
+  /** Frappe la cible choisie ; ce qui dépasse touche les bâtiments suivants. */
+  #strike(player, target, damage) {
+    const { field } = player;
+    const first = field[target]?.hp > 0 ? target : field.findIndex((b) => b.hp > 0);
+    let left = damage;
+    for (const building of [field[first], ...field]) {
+      const hit = Math.min(left, building.hp);
+      building.hp -= hit;
+      left -= hit;
+    }
+    return first;
+  }
+
+  /** Renvoie null si la réponse est ignorée (trop tôt, bataille finie…). */
+  answer(id, { choice, target } = {}, now = Date.now()) {
     const player = this.players.get(id);
-    if (this.state !== 'race' || !player || now < player.lockedUntil) return null;
+    if (this.state !== 'battle' || !player || now < player.lockedUntil) return null;
     const { question } = player;
     const correct = choice === question.answer;
     const missed = player.missed.find((m) => m.text === question.text);
+    const result = { correct, answer: question.answer, skill: question.skill, tip: question.tip };
     player.answered += 1;
     if (correct) {
-      player.position += 1;
+      player.correct += 1;
       player.streak += 1;
       player.bestStreak = Math.max(player.bestStreak, player.streak);
-      if (player.streak % 5 === 0) player.bonus += 3;
       if (missed) missed.fixed = true;
-      if (player.position >= GOAL) {
+      // À plusieurs, le super coup est le même pour tous.
+      const bonus = player.streak % SUPER_EVERY === 0 ? (this.solo ? player.village.caserne : 1) : 0;
+      result.damage = 1 + bonus;
+      result.hit = this.#strike(player, target, result.damage);
+      if (destroyed(player.field) === 100) {
         this.state = 'done';
         this.winnerId = id;
       }
@@ -185,9 +128,23 @@ export class Race {
       if (missed) missed.fixed = false;
       else player.missed.push({ text: question.text, answer: question.answer, fixed: false });
       player.review.push({ question, due: player.answered + REVIEW_AFTER });
+      result.lost = this.#lose(player);
+      if (player.troops === 0) this.state = 'done';
     }
-    player.question = this.state === 'race' ? this.#next(player) : null;
-    return { correct, answer: question.answer, skill: question.skill, tip: question.tip };
+    player.question = this.state === 'battle' ? this.#next(player) : null;
+    return result;
+  }
+
+  /** Une erreur coûte un bouclier, sinon une troupe tant qu'une tour ennemie est debout. */
+  #lose(player) {
+    if (!this.solo) return null;
+    if (!player.field.some((b) => b.kind === 'tour' && b.hp > 0)) return null;
+    if (player.shields > 0) {
+      player.shields -= 1;
+      return 'bouclier';
+    }
+    player.troops -= 1;
+    return 'troupe';
   }
 
   /** Calcul en cours, sans la bonne réponse. */
@@ -203,17 +160,23 @@ export class Race {
     return {
       code: this.code,
       solo: this.solo,
+      fort: this.fort,
       state: this.state,
       place: this.place,
-      goal: GOAL,
       hostId: this.hostId,
       winnerId: this.winnerId,
       players: [...this.players.values()].map((p) => {
-        const won = p.id === this.winnerId;
+        const percent = p.field.length ? destroyed(p.field) : 0;
+        const stars = starsFor(percent);
+        const won = !this.solo && p.id === this.winnerId;
         return {
           id: p.id, name: p.name, level: p.level, character: p.character, hat: p.hat, color: p.color,
-          position: p.position, streak: p.streak, bestStreak: p.bestStreak, missed: p.missed,
-          reward: { coins: p.position + p.bonus + (won ? 5 : 0), xp: p.position * 10 + (won ? 30 : 0) },
+          field: p.field, against: p.against, percent, stars, troops: p.troops, shields: p.shields,
+          correct: p.correct, streak: p.streak, bestStreak: p.bestStreak, missed: p.missed,
+          reward: {
+            coins: p.correct * 2 + stars * 5 + (won ? 10 : 0),
+            xp: p.correct * 10 + stars * 10 + (won ? 20 : 0),
+          },
         };
       }),
     };

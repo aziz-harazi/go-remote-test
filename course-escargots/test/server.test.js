@@ -43,9 +43,9 @@ test('une partie complète à deux joueurs par WebSocket', async () => {
 
   let view;
   sam.on('room', (room) => { view = room; });
-  const race = app.races.get(code);
-  while (race.state === 'race') {
-    await lina.emitWithAck('answer', { choice: race.players.get(lina.id).question.answer });
+  const battle = app.battles.get(code);
+  while (battle.state === 'battle') {
+    await lina.emitWithAck('answer', { choice: battle.players.get(lina.id).question.answer });
   }
   await sam.emitWithAck('answer', { choice: 1 }); // laisse arriver le dernier état
   assert.equal(view.state, 'done');
@@ -55,7 +55,7 @@ test('une partie complète à deux joueurs par WebSocket', async () => {
   lina.close();
   assert.equal((await left).hostId, sam.id);
   await sam.emitWithAck('leave', {});
-  assert.equal(app.races.size, 0);
+  assert.equal(app.battles.size, 0);
 });
 
 test('une partie en solo démarre avec un seul joueur', async () => {

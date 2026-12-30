@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
-import { PENALTY_MS, Race } from './game.js';
+import { Battle, PENALTY_MS } from './game.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sans I ni O, trop proches de 1 et 0
 
@@ -12,19 +12,19 @@ export function createApp() {
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
   const http = createServer(app);
   const io = new Server(http);
-  const races = new Map();
+  const battles = new Map();
 
   function newCode() {
     let code;
     do {
       code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
-    } while (races.has(code));
+    } while (battles.has(code));
     return code;
   }
 
   io.on('connection', (socket) => {
-    let race = null;
-    const share = () => io.to(race.code).emit('room', race.view());
+    let battle = null;
+    const share = () => io.to(battle.code).emit('room', battle.view());
 
     // Exécute l'action et renvoie { ok, ... } ou { ok: false, error } au joueur.
     const on = (event, action) => {
@@ -39,51 +39,51 @@ export function createApp() {
     };
 
     const enter = (target, player) => {
-      if (race) throw new Error('Tu es déjà dans une partie.');
+      if (battle) throw new Error('Tu es déjà dans une partie.');
       target.add(socket.id, player);
-      race = target;
-      races.set(race.code, race);
-      socket.join(race.code);
+      battle = target;
+      battles.set(battle.code, battle);
+      socket.join(battle.code);
       share();
-      return { code: race.code };
+      return { code: battle.code };
     };
 
     const leave = () => {
-      if (!race) return;
-      race.remove(socket.id);
-      socket.leave(race.code);
-      if (race.players.size === 0) races.delete(race.code);
+      if (!battle) return;
+      battle.remove(socket.id);
+      socket.leave(battle.code);
+      if (battle.players.size === 0) battles.delete(battle.code);
       else share();
-      race = null;
+      battle = null;
     };
 
-    on('create', (data) => enter(new Race(newCode(), data), data));
+    on('create', (data) => enter(new Battle(newCode(), data), data));
 
     on('join', (data) => {
-      const target = races.get(String(data.code ?? '').trim().toUpperCase());
+      const target = battles.get(String(data.code ?? '').trim().toUpperCase());
       if (!target) throw new Error("Aucune partie avec ce code.");
       return enter(target, data);
     });
 
     on('start', () => {
-      if (!race) throw new Error("Tu n'es dans aucune partie.");
-      race.start(socket.id);
+      if (!battle) throw new Error("Tu n'es dans aucune partie.");
+      battle.start(socket.id);
       share();
-      for (const id of race.players.keys()) io.to(id).emit('question', race.questionFor(id));
+      for (const id of battle.players.keys()) io.to(id).emit('question', battle.questionFor(id));
     });
 
-    on('answer', ({ choice }) => {
-      const result = race?.answer(socket.id, choice);
+    on('answer', (data) => {
+      const result = battle?.answer(socket.id, data);
       if (!result) return { ignored: true };
       share();
-      return { ...result, next: race.questionFor(socket.id), wait: result.correct ? 0 : PENALTY_MS };
+      return { ...result, next: battle.questionFor(socket.id), wait: result.correct ? 0 : PENALTY_MS };
     });
 
     on('leave', leave);
     socket.on('disconnect', leave);
   });
 
-  return { http, io, races };
+  return { http, io, battles };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

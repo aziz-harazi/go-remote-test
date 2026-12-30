@@ -1,104 +1,125 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SKILLS } from '../public/progress.js';
 import {
-  GOAL, LEVELS, makeQuestion, PENALTY_MS, PLACES, Race, REVIEW_AFTER,
+  Battle, PENALTY_MS, PLACES, REVIEW_AFTER, TROOPS,
 } from '../src/game.js';
 
-function check({ text, answer, choices, tip, skill }) {
-  const [a, op, b] = text.split(' ');
-  assert.equal(answer, { '+': +a + +b, '−': a - b, '×': a * b }[op], text);
-  assert.ok(answer >= 0, text);
-  assert.equal(new Set(choices).size, 4, text);
-  assert.ok(choices.includes(answer) && choices.every((c) => c >= 0), text);
-  assert.ok(SKILLS.some((s) => s.id === skill), skill);
-  // L'astuce finit par le bon résultat, et chaque égalité qu'elle contient est juste.
-  assert.equal(Number(tip.match(/(\d+)$/)[1]), answer, `${text} : ${tip}`);
-  for (const [, x, o, y, z] of tip.matchAll(/(\d+) ([+−×]) (\d+) = (\d+)/g)) {
-    assert.equal(+z, { '+': +x + +y, '−': x - y, '×': x * y }[o], `${text} : ${tip}`);
-  }
+const good = (battle, id, target, now) => battle.answer(id, { choice: battle.players.get(id).question.answer, target }, now);
+const bad = (battle, id, now) => battle.answer(id, { choice: -1 }, now);
+
+function duel() {
+  const battle = new Battle('TEST');
+  battle.add('a', { name: 'Lina', character: 'chat', hat: 'fleur', village: { chateau: 3, caserne: 5 } });
+  battle.add('b', { name: 'Sam', level: 'facile', character: '<b>', hat: 'zzz', village: 'zzz' });
+  battle.start('a');
+  return battle;
+}
+function assault(village = {}, fort = 1) {
+  const battle = new Battle('SOLO', { solo: true, fort });
+  battle.add('a', { name: 'Lina', village });
+  battle.start('a');
+  return battle;
 }
 
-test('les calculs, les choix et les astuces sont justes', () => {
-  for (const level of LEVELS) {
-    for (let i = 0; i < 5000; i++) check(makeQuestion(level));
-  }
-});
-
-test("l'entraînement reste sur la compétence choisie", () => {
-  for (const { id } of SKILLS) {
-    for (let i = 0; i < 300; i++) {
-      const question = makeQuestion('moyen', id);
-      check(question);
-      assert.equal(question.skill, id);
-    }
-  }
-});
-
-function startedRace() {
-  const race = new Race('TEST');
-  race.add('a', { name: 'Lina', level: 'moyen', character: 'chat', hat: 'fleur' });
-  race.add('b', { name: 'Sam', level: 'facile', character: '<b>', hat: 'zzz' });
-  race.start('a');
-  return race;
-}
-const good = (race, id, now) => race.answer(id, race.players.get(id).question.answer, now);
-
-test('10 bonnes réponses font gagner la course et des récompenses', () => {
-  const race = startedRace();
-  for (let i = 0; i < GOAL; i++) assert.equal(good(race, 'b').correct, true);
-  assert.equal(race.state, 'done');
-  assert.equal(race.winnerId, 'b');
-  assert.equal(race.answer('a', 1), null);
-  const [a, b] = race.view().players;
-  assert.deepEqual(b.reward, { coins: 10 + 6 + 5, xp: 130 }); // 2 séries de 5, victoire
-  assert.deepEqual(a.reward, { coins: 0, xp: 0 });
+test('chacun attaque le village du joueur suivant, et le premier à tout détruire gagne', () => {
+  const battle = duel();
+  const [a, b] = battle.view().players;
+  assert.deepEqual([a.against, b.against], ['Sam', 'Lina']);
+  assert.equal(b.field.find((t) => t.kind === 'chateau').level, 3);
   assert.deepEqual([a.character, a.hat, b.character, b.hat], ['chat', 'fleur', 'escargot', null]);
+  let answers = 0;
+  while (battle.state === 'battle') { good(battle, 'b'); answers += 1; }
+  assert.equal(answers, 9); // 12 points de solidité, avec un super coup toutes les 3 réponses
+  assert.equal(battle.winnerId, 'b');
+  assert.equal(battle.answer('a', { choice: 1 }), null);
+  const [loser, winner] = battle.view().players;
+  assert.equal(winner.stars, 3);
+  assert.deepEqual(winner.reward, { coins: 9 * 2 + 15 + 10, xp: 90 + 30 + 20 });
+  assert.deepEqual(loser.reward, { coins: 0, xp: 0 });
+});
+
+test('la caserne ne donne pas d’avantage dans une bataille à plusieurs', () => {
+  const battle = duel();
+  assert.deepEqual([1, 2, 3].map(() => good(battle, 'a').damage), [1, 1, 2]);
+  const solo = assault({ chateau: 3, caserne: 3 });
+  assert.deepEqual([1, 2, 3].map(() => good(solo, 'a').damage), [1, 1, 4]);
+});
+
+test('on frappe la cible choisie, et le surplus touche la suivante', () => {
+  const battle = assault({ chateau: 2, caserne: 2 }, 3);
+  const { field } = battle.players.get('a');
+  const last = field.length - 1;
+  assert.equal(good(battle, 'a', last).hit, last);
+  assert.equal(field[last].hp, field[last].max - 1);
+  assert.equal(good(battle, 'a', 1).hit, 1); // hutte, 1 point
+  assert.equal(field[1].hp, 0);
+  const before = field.reduce((sum, t) => sum + t.hp, 0);
+  const result = good(battle, 'a', 1); // déjà détruite : la première debout est visée
+  assert.equal(result.hit, 0);
+  assert.equal(before - field.reduce((sum, t) => sum + t.hp, 0), 3);
+  assert.equal(good(battle, 'a', '__proto__').correct, true);
+});
+
+test('les erreurs coûtent un bouclier, puis une troupe, tant que la tour est debout', () => {
+  const battle = assault({ chateau: 1, tour: 1 });
+  const lost = [];
+  let now = 0;
+  while (battle.state === 'battle') { now += PENALTY_MS; lost.push(bad(battle, 'a', now).lost); }
+  assert.deepEqual(lost, ['bouclier', ...Array(TROOPS).fill('troupe')]);
+  assert.equal(battle.winnerId, null);
+
+  const safe = assault();
+  good(safe, 'a', 0);
+  good(safe, 'a', 0); // tour détruite
+  assert.equal(bad(safe, 'a').lost, null);
+  assert.equal(safe.players.get('a').troops, TROOPS);
 });
 
 test('une erreur bloque un instant, puis le calcul revient et peut être corrigé', () => {
-  const race = startedRace();
-  const player = race.players.get('a');
+  const battle = duel();
+  const player = battle.players.get('a');
   const { text } = player.question;
-  assert.equal(race.answer('a', -1, 1000).correct, false);
-  assert.equal(good(race, 'a', 1000 + PENALTY_MS - 1), null);
+  assert.equal(bad(battle, 'a', 1000).correct, false);
+  const later = 1000 + PENALTY_MS;
+  assert.equal(good(battle, 'a', 0, later - 1), null);
   for (let i = 0; i < REVIEW_AFTER; i++) {
-    assert.equal(race.questionFor('a').review, false);
-    good(race, 'a', 1000 + PENALTY_MS);
+    assert.equal(battle.questionFor('a').review, false);
+    good(battle, 'a', 0, later);
   }
   assert.equal(player.question.text, text);
-  assert.equal(race.questionFor('a').review, true);
-  good(race, 'a', 1000 + PENALTY_MS);
+  assert.equal(battle.questionFor('a').review, true);
+  good(battle, 'a', 0, later);
   assert.equal(player.missed.find((m) => m.text === text).fixed, true);
 });
 
-test('chaque nouvelle course change de lieu', () => {
-  const race = startedRace();
-  const places = [race.view().place];
+test('chaque nouvelle bataille à plusieurs change de lieu', () => {
+  const battle = duel();
+  const places = [battle.view().place];
   for (let i = 0; i < PLACES; i++) {
-    race.state = 'done';
-    race.start('a');
-    places.push(race.view().place);
+    battle.state = 'done';
+    battle.start('a');
+    places.push(battle.view().place);
   }
   assert.deepEqual(places, [0, 1, 2, 0]);
 });
 
 test('règles des salons', () => {
-  const race = new Race('TEST');
-  assert.throws(() => race.add('a', { name: '   ' }), /prénom/);
-  race.add('a', { name: 'A' });
-  assert.throws(() => race.start('a'), /2 joueurs/);
-  for (const id of ['b', 'c', 'd']) race.add(id, { name: id });
-  assert.throws(() => race.add('e', { name: 'E' }), /complète/);
-  assert.throws(() => race.start('b'), /créateur/);
-  race.remove('a');
-  assert.equal(race.hostId, 'b');
+  const battle = new Battle('TEST');
+  assert.throws(() => battle.add('a', { name: '   ' }), /prénom/);
+  battle.add('a', { name: 'A' });
+  assert.throws(() => battle.start('a'), /2 joueurs/);
+  for (const id of ['b', 'c', 'd']) battle.add(id, { name: id });
+  assert.throws(() => battle.add('e', { name: 'E' }), /complète/);
+  assert.throws(() => battle.start('b'), /créateur/);
+  battle.remove('a');
+  assert.equal(battle.hostId, 'b');
 });
 
-test('en solo, on joue seul et personne ne peut entrer', () => {
-  const race = new Race('SOLO', { solo: true, focus: 't7' });
-  race.add('a', { name: 'A' });
-  assert.throws(() => race.add('b', { name: 'B' }), /complète/);
-  race.start('a');
-  assert.match(race.questionFor('a').text, /^7 ×/);
+test('seul, personne ne peut entrer et l’entraînement cible une compétence', () => {
+  const battle = new Battle('SOLO', { solo: true, focus: 't7', fort: 99 });
+  battle.add('a', { name: 'A' });
+  assert.throws(() => battle.add('b', { name: 'B' }), /complète/);
+  battle.start('a');
+  assert.equal(battle.fort, 10);
+  assert.match(battle.questionFor('a').text, /^7 ×/);
 });

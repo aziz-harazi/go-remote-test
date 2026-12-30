@@ -102,19 +102,14 @@ export function drawScene(place) {
   return node;
 }
 
-const FINISHES = [
-  '<path d="M24 46C6 46 0 34 4 24c-2-9 6-15 12-13 4-8 14-7 17 0 8-1 13 6 11 14 4 12-3 21-20 21z" fill="#2f9e3f"/><path d="M24 44c-10-2-13-12-10-19 2-6 8-8 11-6 8 0 11 7 9 13-1 7-4 11-10 12z" fill="#8edb5b"/>',
-  '<path d="M18 24h12l3 20c-5 3-13 3-18 0z" fill="#fff0d6"/><path d="M2 27C4 9 14 3 24 3s20 6 22 24c-12 5-32 5-44 0z" fill="#e03c3c"/><circle cx="16" cy="16" r="4" fill="#fff"/><circle cx="31" cy="12" r="3.500" fill="#fff"/><circle cx="36" cy="22" r="3" fill="#fff"/>',
-  '<circle cx="24" cy="27" r="20" fill="#ffe37a" opacity=".35"/><path d="M16 11q8-14 16 0" stroke="#fff" stroke-width="3" fill="none"/><rect x="11" y="10" width="26" height="6" rx="3" fill="#e0912f"/><rect x="13" y="16" width="22" height="24" rx="5" fill="#ffe37a"/><rect x="11" y="40" width="26" height="6" rx="3" fill="#e0912f"/>',
-];
-export const drawFinish = (place) => svg('0 0 48 48', FINISHES[place], 'finish');
-
 const ICONS = {
   coin: '<circle cx="12" cy="13" r="10" fill="#d98a00"/><circle cx="12" cy="11" r="10" fill="#ffc928"/><path d="M12 5l1.900 3.900 4.300.6-3.100 3 .7 4.200-3.800-2-3.800 2 .7-4.200-3.100-3 4.300-.6z" fill="#fff3b8"/>',
   star: '<path d="M12 2l3 6.300 6.900 1-5 4.800 1.200 6.900L12 17.700 5.900 21l1.200-6.900-5-4.800 6.900-1z" fill="currentColor"/>',
   lock: '<rect x="4" y="10" width="16" height="12" rx="3" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="3" fill="none"/>',
   cup: '<path d="M6 3h12v7a6 6 0 0 1-12 0zM10 15h4v4h3v3H7v-3h3z" fill="currentColor"/><path d="M6 5H2q0 6 5 6M18 5h4q0 6-5 6" stroke="currentColor" stroke-width="2" fill="none"/>',
-  play: '<path d="M6 3.500v17a1 1 0 0 0 1.500.9l14-8.500a1 1 0 0 0 0-1.800l-14-8.500A1 1 0 0 0 6 3.500z" fill="currentColor"/>',
+  sword: '<path d="M20 2l-1 6-9 9-3-3 9-9zM4 13l7 7-2 1-3-2-3 3-1-1 3-3-2-3z" fill="currentColor"/>',
+  shield: '<path d="M12 2l9 3v7q0 7-9 11-9-4-9-11V5z" fill="currentColor"/>',
+  home: '<path d="M12 2L1 12h3v10h6v-7h4v7h6V12h3z" fill="currentColor"/>',
   hero: '<circle cx="12" cy="8" r="5.500" fill="currentColor"/><path d="M2 22q1-8 10-8t10 8z" fill="currentColor"/>',
   book: '<path d="M2 4q6-2 9 1v16q-3-3-9-1zM22 4q-6-2-9 1v16q3-3 9-1z" fill="currentColor"/>',
   sound: '<path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8q3 4 0 8M19 5q5 7 0 14" stroke="currentColor" stroke-width="2.200" fill="none" stroke-linecap="round"/>',

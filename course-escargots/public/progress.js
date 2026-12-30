@@ -1,3 +1,5 @@
+import { cleanVillage } from './village.js';
+
 // Progression du joueur : niveaux, récompenses, carnet. Aucun accès à la page ici,
 // pour que le serveur et les tests puissent importer ce fichier.
 
@@ -27,22 +29,24 @@ export const SKILLS = [
 ];
 
 export const BADGES = [
-  { id: 'course', name: 'En piste !', goal: 'Terminer une course', test: (p) => p.races >= 1 },
+  { id: 'course', name: 'Premier assaut', goal: 'Terminer une attaque', test: (p) => p.races >= 1 },
   { id: 'victoire', name: 'Champion', goal: 'Gagner contre un autre joueur', test: (p) => p.wins >= 1 },
   { id: 'parfait', name: 'Série en or', goal: '10 bonnes réponses de suite', test: (p) => p.bestStreak >= 10 },
-  { id: 'voyage', name: 'Grand voyageur', goal: 'Courir dans les 3 lieux', test: (p) => p.places.length >= 3 },
+  { id: 'forts', name: 'Conquérant', goal: 'Prendre 5 forts', test: (p) => Object.values(p.forts).filter((s) => s > 0).length >= 5 },
+  { id: 'ville', name: 'Grand bâtisseur', goal: 'Construire les 5 bâtiments', test: (p) => Object.values(p.village).every((l) => l > 0) },
   { id: 'table', name: 'Maître des tables', goal: '3 étoiles à une table', test: (p) => SKILLS.some(({ id }) => id[0] === 't' && stars(p.skills[id]) === 3) },
   { id: 'cent', name: 'Cent calculs', goal: '100 bonnes réponses', test: (p) => p.correct >= 100 },
 ];
 
 export const LEVEL_GIFT = 10;
 export const BADGE_GIFT = 15;
+export const STAR_GIFT = 10; // chaque nouvelle étoile gagnée sur un fort
 
 export function newProfile(name = '') {
   return {
     name, difficulty: 'moyen', character: 'escargot', hat: null, hats: [],
     xp: 0, coins: 0, correct: 0, races: 0, wins: 0, bestStreak: 0,
-    places: [], skills: {}, badges: [],
+    skills: {}, badges: [], forts: {}, village: cleanVillage(), mineAt: 0,
   };
 }
 
@@ -76,23 +80,35 @@ export function toPractice(profile) {
   return errors(worst) ? worst : null;
 }
 
-/** Ajoute les gains d'une course et renvoie ce qu'il faut fêter. */
-export function applyRace(profile, { player, won, solo, place }) {
-  const before = levelOf(profile.xp).level;
-  profile.xp += player.reward.xp;
-  profile.correct += player.position;
-  profile.races += 1;
-  if (won && !solo) profile.wins += 1;
-  profile.bestStreak = Math.max(profile.bestStreak, player.bestStreak);
-  if (!profile.places.includes(place)) profile.places.push(place);
-
-  const after = levelOf(profile.xp).level;
-  const characters = CHARACTERS.filter((c) => c.level > before && c.level <= after);
+/** Donne les nouveaux trophées. Renvoie la liste et ajoute les pièces. */
+export function giveBadges(profile) {
   const badges = BADGES.filter((b) => !profile.badges.includes(b.id) && b.test(profile));
   profile.badges.push(...badges.map((b) => b.id));
-  const gift = (after - before) * LEVEL_GIFT + badges.length * BADGE_GIFT;
-  profile.coins += player.reward.coins + gift;
-  return { level: after, levelUp: after > before, characters, badges, gift };
+  profile.coins += badges.length * BADGE_GIFT;
+  return badges;
+}
+
+/** Ajoute les gains d'une bataille et renvoie ce qu'il faut fêter. */
+export function applyBattle(profile, { player, won, fort }) {
+  const coinsBefore = profile.coins;
+  const before = levelOf(profile.xp).level;
+  const xp = Math.round(player.reward.xp * (1 + profile.village.biblio / 10));
+  profile.xp += xp;
+  profile.coins += player.reward.coins;
+  profile.correct += player.correct;
+  profile.races += 1;
+  if (won && !fort) profile.wins += 1;
+  profile.bestStreak = Math.max(profile.bestStreak, player.bestStreak);
+  if (fort) {
+    const best = profile.forts[fort] ?? 0;
+    profile.coins += Math.max(0, player.stars - best) * STAR_GIFT;
+    profile.forts[fort] = Math.max(best, player.stars);
+  }
+  const after = levelOf(profile.xp).level;
+  profile.coins += (after - before) * LEVEL_GIFT;
+  const characters = CHARACTERS.filter((c) => c.level > before && c.level <= after);
+  const badges = giveBadges(profile);
+  return { level: after, levelUp: after > before, characters, badges, xp, coins: profile.coins - coinsBefore };
 }
 
 export function buyHat(profile, id) {
