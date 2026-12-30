@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { after, before, test } from 'node:test';
+import { io as connect } from 'socket.io-client';
+import { createApp } from '../src/server.js';
+
+let app;
+let url;
+const sockets = [];
+
+before(async () => {
+  app = createApp();
+  app.http.listen(0);
+  await once(app.http, 'listening');
+  url = `http://localhost:${app.http.address().port}`;
+});
+
+after(() => {
+  sockets.forEach((socket) => socket.close());
+  app.io.close();
+});
+
+async function player() {
+  const socket = connect(url, { transports: ['websocket'], forceNew: true });
+  sockets.push(socket);
+  await new Promise((resolve) => socket.on('connect', resolve));
+  return socket;
+}
+const next = (socket, event) => new Promise((resolve) => socket.once(event, resolve));
+
+test('une partie complète à deux joueurs par WebSocket', async () => {
+  const [lina, sam] = [await player(), await player()];
+  const { code } = await lina.emitWithAck('create', { name: 'Lina', level: 'moyen' });
+  assert.match(code, /^[A-Z]{4}$/);
+  assert.equal((await sam.emitWithAck('join', { code: code.toLowerCase(), name: 'Sam', level: 'facile' })).ok, true);
+
+  const questions = [next(lina, 'question'), next(sam, 'question')];
+  assert.equal((await sam.emitWithAck('start', {})).ok, false);
+  assert.equal((await lina.emitWithAck('start', {})).ok, true);
+  for (const question of await Promise.all(questions)) {
+    assert.deepEqual(Object.keys(question), ['text', 'choices']);
+  }
+
+  let view;
+  sam.on('room', (room) => { view = room; });
+  const race = app.races.get(code);
+  while (race.state === 'race') {
+    await lina.emitWithAck('answer', { choice: race.players.get(lina.id).question.answer });
+  }
+  await sam.emitWithAck('answer', { choice: 1 }); // laisse arriver le dernier état
+  assert.equal(view.state, 'done');
+  assert.equal(view.winnerId, lina.id);
+
+  const left = next(sam, 'room');
+  lina.close();
+  assert.equal((await left).hostId, sam.id);
+  await sam.emitWithAck('leave', {});
+  assert.equal(app.races.size, 0);
+});
+
+test('un code inconnu ou un message vide donne une erreur propre', async () => {
+  const socket = await player();
+  assert.match((await socket.emitWithAck('join', { code: 'ZZZZ', name: 'A' })).error, /Aucune partie/);
+  assert.equal((await socket.emitWithAck('create', null)).ok, false);
+  assert.equal((await socket.emitWithAck('answer', null)).ignored, true);
+});
