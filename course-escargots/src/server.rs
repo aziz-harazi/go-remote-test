@@ -6,7 +6,7 @@ use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use futures_util::{SinkExt, StreamExt};
 use rust_embed::RustEmbed;
@@ -61,6 +61,8 @@ impl App {
         Router::new()
             .route("/ws", get(connect))
             .route("/", get(|headers| async move { file("index.html", &headers) }))
+            .route("/grands", get(|| async { Redirect::permanent("/grands/") }))
+            .route("/grands/", get(|headers| async move { file("grands/index.html", &headers) }))
             .route("/{*path}", get(|Path(path): Path<String>, headers| async move { file(&path, &headers) }))
             .with_state(self)
     }
@@ -81,8 +83,26 @@ fn file(path: &str, headers: &HeaderMap) -> Response {
     if headers.get(header::IF_NONE_MATCH).is_some_and(|known| known.as_bytes() == tag.as_bytes()) {
         return (StatusCode::NOT_MODIFIED, cache).into_response();
     }
-    let kind = [(header::CONTENT_TYPE, file.metadata.mimetype().to_owned())];
+    let kind = [(header::CONTENT_TYPE, file.metadata.mimetype().to_owned()), (header::ACCEPT_RANGES, "bytes".into())];
+    let total = file.data.len();
+    let asked = headers.get(header::RANGE).and_then(|value| value.to_str().ok());
+    if let Some((start, end)) = asked.and_then(|text| range(text, total)) {
+        let part = [(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))];
+        return (StatusCode::PARTIAL_CONTENT, cache, kind, part, file.data[start..=end].to_vec()).into_response();
+    }
     (cache, kind, file.data.into_owned()).into_response()
+}
+
+/// Premier et dernier octets demandés. Sans cela, l'iPhone refuse de lire les voix.
+fn range(text: &str, total: usize) -> Option<(usize, usize)> {
+    let (start, end) = text.strip_prefix("bytes=")?.split_once('-')?;
+    let last = total.checked_sub(1)?;
+    let (start, end) = match (start, end) {
+        ("", length) => (total.saturating_sub(length.parse().ok()?), last),
+        (start, "") => (start.parse().ok()?, last),
+        (start, end) => (start.parse().ok()?, end.parse::<usize>().ok()?.min(last)),
+    };
+    (start <= end).then_some((start, end))
 }
 
 /// Une page d'un autre site ne doit pas pouvoir jouer à la place du joueur.
@@ -126,4 +146,39 @@ async fn talk(app: App, socket: WebSocket) {
         }
     }
     app.world().disconnect(id, now());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn les_morceaux_demandes_restent_dans_le_fichier() {
+        assert_eq!(range("bytes=0-1", 10), Some((0, 1)));
+        assert_eq!(range("bytes=4-", 10), Some((4, 9)));
+        assert_eq!(range("bytes=-3", 10), Some((7, 9)));
+        assert_eq!(range("bytes=0-99", 10), Some((0, 9)));
+        for wrong in ["bytes=12-", "bytes=5-2", "bytes=a-b", "bytes=0-1,3-4", "bytes=-0", "0-1"] {
+            assert_eq!(range(wrong, 10), None, "{wrong}");
+        }
+        assert_eq!(range("bytes=0-", 0), None);
+    }
+
+    #[test]
+    fn chaque_phrase_a_sa_voix() {
+        let list = Web::get("voix/phrases.json").unwrap();
+        let phrases: std::collections::BTreeMap<String, String> = serde_json::from_slice(&list.data).unwrap();
+        assert!(phrases.len() > 150);
+        for name in phrases.keys() {
+            assert!(Web::get(&format!("voix/{name}.mp3")).is_some_and(|voice| voice.data.len() > 1000), "{name}");
+        }
+    }
+
+    #[test]
+    fn les_deux_jeux_sont_servis() {
+        for (page, title) in [("index.html", "Petits Yokais"), ("grands/index.html", "Royaume des Coquilles")] {
+            let page = Web::get(page).unwrap();
+            assert!(String::from_utf8_lossy(&page.data).contains(title));
+        }
+    }
 }

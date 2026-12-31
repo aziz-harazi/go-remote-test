@@ -1,9 +1,9 @@
 [package]
 name = "royaume-coquilles"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.93"
-description = "Jeu de village et d'attaque pour s'entraîner au calcul mental"
+description = "Jeux éducatifs : le Chemin des Petits Yokais et le Royaume des Coquilles"
 publish = false
 
 [dependencies]
