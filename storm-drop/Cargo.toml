@@ -1,0 +1,16 @@
+[package]
+name = "storm-drop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+description = "Jeu en 3D pour apprendre l'anglais au collège"
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+rust-embed = { version = "8.14.0", features = ["mime-guess"] }
+serde_json = "1.0.158"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
